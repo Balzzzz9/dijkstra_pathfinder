@@ -1,0 +1,49 @@
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+.controls .status {
+  margin-left: auto;
+  font-weight: 600;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.legend .cell {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+  border: 1px solid #ddd;
+  margin-right: 6px;
+}
+.grid {
+  display: grid;
+  grid-auto-rows: 22px;
+  gap: 2px;
+  width: max-content;
+  user-select: none;
+}
+.cell {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #d0d0d0;
+  background: #fff;
+  transition: background-color 80ms linear, transform 80ms ease;
+}
+.cell:hover { transform: scale(1.06); }
+
+.cell.start { background: #0ea5e9; /* sky-500 */ }
+.cell.end { background: #22c55e; /* green-500 */ }
+.cell.wall { background: #374151; /* gray-700 */ }
+.cell.visited { background: #fde68a; /* amber-200 */ }
+.cell.path { background: #f97316; /* orange-500 */ }
+
+.hint {
+  color: #555;
+  margin-bottom: 8px;
+}

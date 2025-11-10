@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dijkstra Pathfinding (Standalone)</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 16px; background:#f8fafc; }
+    h1 { margin-top:0; }
+    .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+    button, select { padding:6px 10px; font-size:14px; }
+    .status { font-weight:600; margin-left:auto; }
+    .legend { display:flex; gap:14px; margin-bottom:8px; align-items:center; flex-wrap:wrap; }
+    .legend .cell { width:16px; height:16px; border:1px solid #ccc; display:inline-block; margin-right:4px; }
+    #grid { display:grid; grid-auto-rows:22px; gap:2px; width:max-content; user-select:none; }
+    .cell { width:20px; height:20px; border:1px solid #d0d0d0; background:#fff; transition: background-color 80ms linear, transform 80ms ease; }
+    .cell:hover { transform:scale(1.15); cursor:pointer; }
+    .cell.start { background:#0ea5e9; }
+    .cell.end { background:#22c55e; }
+    .cell.wall { background:#374151; }
+    .cell.visited { background:#fde68a; }
+    .cell.path { background:#f97316; }
+    .hint { color:#555; margin-bottom:10px; }
+    footer { margin-top:24px; font-size:12px; color:#555; }
+    .inline { display:inline-flex; align-items:center; gap:4px; }
+  </style>
+</head>
+<body>
+  <h1>Dijkstra Pathfinding (Standalone)</h1>
+  <div class="controls">
+    <button id="runBtn">Run</button>
+    <button id="resetBtn">Reset</button>
+    <label class="inline">Speed
+      <select id="speed">
+        <option value="10">Fast</option>
+        <option value="30" selected>Medium</option>
+        <option value="80">Slow</option>
+      </select>
+    </label>
+    <span class="status" id="status">Ready</span>
+  </div>
+  <div class="legend">
+    <span class="cell start"></span> Start
+    <span class="cell end"></span> End
+    <span class="cell wall"></span> Wall
+    <span class="cell visited"></span> Visited
+    <span class="cell path"></span> Path
+  </div>
+  <div class="hint">Click = Toggle wall • Shift+Click = Set Start • Ctrl+Click = Set End • No server required.</div>
+  <div id="grid" aria-label="grid"></div>
+  <footer>Pure HTML + JavaScript demo. Open this file directly; no build or server needed.</footer>
+
+  <script>
+    // Config
+    const ROWS = 25; // more rows OK; naive PQ still fine for demo
+    const COLS = 45;
+    let start = { r: Math.floor(ROWS/2), c: Math.floor(COLS/4) };
+    let end = { r: Math.floor(ROWS/2), c: Math.floor(3*COLS/4) };
+    let running = false;
+    let visitedOrder = []; let path = []; let speedMs = 30;
+
+    const gridEl = document.getElementById('grid');
+    gridEl.style.gridTemplateColumns = `repeat(${COLS}, 22px)`;
+    const statusEl = document.getElementById('status');
+    const runBtn = document.getElementById('runBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const speedSel = document.getElementById('speed');
+    speedSel.addEventListener('change', e => speedMs = parseInt(e.target.value,10));
+
+    // Internal grid state
+    let walls = new Set(); // key: "r,c"
+    const key = (r,c) => `${r},${c}`;
+
+    function makeCell(r,c){
+      const div = document.createElement('div');
+      div.className = 'cell';
+      updateClasses(div, r, c);
+      div.addEventListener('click', e => {
+        if (running) return;
+        if (e.shiftKey){ start = { r, c }; reset(false); return; }
+        if (e.ctrlKey){ end = { r, c }; reset(false); return; }
+        if (key(r,c) === key(start.r,start.c) || key(r,c) === key(end.r,end.c)) return;
+        if (walls.has(key(r,c))) walls.delete(key(r,c)); else walls.add(key(r,c));
+        updateClasses(div, r, c);
+      });
+      return div;
+    }
+
+    function updateClasses(el, r, c){
+      const classes = ['cell'];
+      if (r === start.r && c === start.c) classes.push('start');
+      else if (r === end.r && c === end.c) classes.push('end');
+      else if (walls.has(key(r,c))) classes.push('wall');
+      el.className = classes.join(' ');
+    }
+
+    function reset(full=true){
+      running = false; visitedOrder = []; path = []; statusEl.textContent='Ready';
+      if (full){ walls.clear(); }
+      gridEl.innerHTML='';
+      for(let r=0;r<ROWS;r++){
+        for(let c=0;c<COLS;c++) gridEl.appendChild(makeCell(r,c));
+      }
+    }
+
+    function computeDijkstra(){
+      const INF = Number.POSITIVE_INFINITY;
+      const dist = Array.from({length:ROWS},()=>Array(COLS).fill(INF));
+      const prev = Array.from({length:ROWS},()=>Array(COLS).fill(null));
+      const visitedSet = new Set();
+      const pq = []; // naive priority queue (array) for demo
+      const push = (r,c,d)=>{ pq.push({r,c,d}); };
+      const popMin = ()=>{ if(!pq.length) return null; let bi=0; for(let i=1;i<pq.length;i++) if(pq[i].d<pq[bi].d) bi=i; return pq.splice(bi,1)[0]; };
+      const inBounds = (r,c)=> r>=0 && r<ROWS && c>=0 && c<COLS;
+      dist[start.r][start.c]=0; push(start.r,start.c,0);
+      const deltas=[[1,0],[-1,0],[0,1],[0,-1]];
+      visitedOrder=[];
+
+      while(true){
+        const cur = popMin(); if(!cur) break;
+        const {r,c,d} = cur; const k=key(r,c); if(visitedSet.has(k)) continue;
+        visitedSet.add(k); visitedOrder.push({r,c}); if(r===end.r && c===end.c) break;
+        for(const [dr,dc] of deltas){
+          const nr=r+dr, nc=c+dc; if(!inBounds(nr,nc) || walls.has(key(nr,nc))) continue;
+          const nd=d+1; if(nd < dist[nr][nc]){ dist[nr][nc]=nd; prev[nr][nc]={r,c}; push(nr,nc,nd); }
+        }
+      }
+      path=[];
+      if(isFinite(dist[end.r][end.c])){
+        let cur={r:end.r,c:end.c};
+        while(cur){ path.push(cur); const p=prev[cur.r][cur.c]; cur=p?{r:p.r,c:p.c}:null; }
+        path.reverse();
+      }
+    }
+
+    function animate(){
+      running = true; statusEl.textContent='Animating';
+      let step=0; const visitCount=visitedOrder.length; const total=visitCount+path.length;
+      const cells = gridEl.children;
+      const indexOf=(r,c)=> r*COLS + c;
+      (function tick(){
+        if(step < visitCount){ const v=visitedOrder[step]; const el=cells[indexOf(v.r,v.c)]; if(!el.classList.contains('start') && !el.classList.contains('end')) el.classList.add('visited'); }
+        else if(step < total){ const p=path[step-visitCount]; const el=cells[indexOf(p.r,p.c)]; if(!el.classList.contains('start') && !el.classList.contains('end')) el.classList.add('path'); }
+        else { running=false; statusEl.textContent = path.length? 'Complete' : 'Unreachable'; return; }
+        step++; setTimeout(tick, speedMs);
+      })();
+    }
+
+    runBtn.addEventListener('click', ()=>{ if(running) return; statusEl.textContent='Computing...'; computeDijkstra(); animate(); });
+    resetBtn.addEventListener('click', ()=> reset(true));
+
+    // Initialize
+    reset(true);
+  </script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<div class="controls">
+  <button (click)="run()" [disabled]="running()">Run Dijkstra</button>
+  <button (click)="resetGrid()" [disabled]="running()">Reset</button>
+  <label class="speed">
+    Speed:
+    <select [value]="speedMs()" (change)="onSpeedChange($event)">
+      <option [value]="10">Fast</option>
+      <option [value]="20">Medium</option>
+      <option [value]="60">Slow</option>
+    </select>
+  </label>
+  <span class="status">{{ status() }}</span>
+</div>
+
+<div class="legend">
+  <span class="cell start"></span> Start
+  <span class="cell end"></span> End
+  <span class="cell wall"></span> Wall
+  <span class="cell visited"></span> Visited
+  <span class="cell path"></span> Path
+</div>
+
+<div class="hint">Click to toggle walls. Shift+Click to set Start. Ctrl+Click to set End.</div>
+
+<div class="grid" [style.gridTemplateColumns]="'repeat(' + cols + ', 22px)'"><!-- 20px + gap -->
+  <ng-container *ngFor="let row of grid(); let r = index">
+    <div
+      *ngFor="let cell of row; let c = index"
+      class="cell"
+      [ngClass]="{
+        start: cell.isStart,
+        end: cell.isEnd,
+        wall: cell.wall,
+        visited: cell.visited && !cell.isStart && !cell.isEnd,
+        path: cell.inPath && !cell.isStart && !cell.isEnd
+      }"
+      (click)="$event.shiftKey ? setStart(cell) : $event.ctrlKey ? setEnd(cell) : toggleWall(cell)"
+      [attr.aria-label]="'r' + r + 'c' + c"
+    ></div>
+  </ng-container>
+  
+</div>
